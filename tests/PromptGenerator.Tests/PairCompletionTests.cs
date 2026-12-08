@@ -54,13 +54,46 @@ public class PairCompletionTests
     }
 
     [Fact]
-    public void 键盘_引号对内输入引号_跳过不重复()
+    public void 键盘_引号对内输入引号_插入新对不跳过()
     {
+        // 引号键恒为"开引号"：光标在空引号对内部时再按引号，应插入新的成对引号并居中，不得跳过
         var r = PairCompletion.ComputePairEdit("\"\"", 1, 0, '"', false, null, 1, 0, null);
 
         Assert.NotNull(r);
-        Assert.Null(r.Value.NewText);
+        Assert.Equal("\"\"\"\"", r.Value.NewText);
         Assert.Equal(2, r.Value.Caret);
+    }
+
+    [Fact]
+    public void 键盘_全角引号对内输入右引号_归一化为新对()
+    {
+        // 中文输入法左右交替输出：光标在 “” 内部提交 ”（右形态）→ 归一化为 “ 并补 ”，光标居中
+        var r = PairCompletion.ComputePairEdit("“”", 1, 0, '”', false, null, 1, 0, null);
+
+        Assert.NotNull(r);
+        Assert.Equal("““””", r.Value.NewText);
+        Assert.Equal(2, r.Value.Caret);
+    }
+
+    [Fact]
+    public void 键盘_非空引号对内部按引号_仍插入新对()
+    {
+        // 光标在 “你好” 的右引号前按引号：不再跳过，改为插入新对（引出引号统一用 →/End）
+        var r = PairCompletion.ComputePairEdit("“你好”", 3, 0, '”', false, null, 3, 0, null);
+
+        Assert.NotNull(r);
+        Assert.Equal("“你好“””", r.Value.NewText);
+        Assert.Equal(4, r.Value.Caret);
+    }
+
+    [Fact]
+    public void 键盘_单引号包裹选中()
+    {
+        var r = PairCompletion.ComputePairEdit("abc", 0, 3, '\'', false, null, 0, 3, null);
+
+        Assert.NotNull(r);
+        Assert.Equal("'abc'", r.Value.NewText);
+        Assert.Equal(4, r.Value.Caret);
     }
 
     [Fact]
@@ -172,13 +205,24 @@ public class PairCompletionTests
     }
 
     [Fact]
-    public void IME_自配对符号光标后同符号_删除重复并跳过()
+    public void IME_引号对内提交引号_插入新对不跳过()
     {
-        // 原"\"\""光标在中间，输入法提交"\"后文本为"\"\"\""，应删掉刚写入的引号
+        // 原"\"\""光标在中间，输入法提交"\"后文本为"\"\"\""：引号恒为开引号 → 改写成新的成对引号并居中
         var r = PairCompletion.ComputePairEdit("\"\"\"", 2, 0, '"', true, null, 1, 0, null);
 
         Assert.NotNull(r);
-        Assert.Equal("\"\"", r.Value.NewText);
+        Assert.Equal("\"\"\"\"", r.Value.NewText);
+        Assert.Equal(2, r.Value.Caret);
+    }
+
+    [Fact]
+    public void IME_引号对内提交右引号_归一化并居中()
+    {
+        // 原"“”"光标在中间，输入法提交"”"后文本为"“””"：右形态归一化为 “ + 补 ”
+        var r = PairCompletion.ComputePairEdit("“””", 2, 0, '”', true, null, 1, 0, null);
+
+        Assert.NotNull(r);
+        Assert.Equal("““””", r.Value.NewText);
         Assert.Equal(2, r.Value.Caret);
     }
 
